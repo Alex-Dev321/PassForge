@@ -1,6 +1,9 @@
 (function () {
   'use strict';
 
+  const lang = (document.documentElement.lang || 'zh-CN').toLowerCase();
+  const isEn = lang.startsWith('en');
+
   const $ = (sel) => document.querySelector(sel);
 
   const el = {
@@ -34,10 +37,18 @@
     resultsMeta: $('#resultsMeta'),
     resultsList: $('#resultsList'),
 
+    sendEmailInput: $('#sendEmailInput'),
+    sendEmailBtn: $('#sendEmailBtn'),
+
     historyEnabled: $('#historyEnabled'),
     clearHistoryBtn: $('#clearHistoryBtn'),
     historyBlock: $('#historyBlock'),
     historyList: $('#historyList'),
+
+    newsletterForm: $('#newsletterForm'),
+    subscribeEmail: $('#subscribeEmail'),
+    subscribeBtn: $('#subscribeBtn'),
+    subscribeStatus: $('#subscribeStatus'),
 
     toast: $('#toast'),
   };
@@ -45,6 +56,126 @@
   const DEFAULT_SYMBOLS = '!@#$%^&*()-_=+[]{};:,.?/';
   const HISTORY_KEY = 'passforge:history:v1';
   const HISTORY_LIMIT = 20;
+  const SUBSCRIBE_MAILTO_TO = 'updates@passforge.dev';
+  const MAILTO_URL_MAX_LEN = 1900;
+
+  function isValidEmail(email) {
+    const v = (email || '').trim();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  }
+
+  function openMailDraft(to, subject, body) {
+    // mailto URL 受浏览器长度限制：超长时直接返回 false，让调用方走复制回退
+    const url = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    if (url.length > MAILTO_URL_MAX_LEN) return false;
+    window.location.href = url;
+    return true;
+  }
+
+  const STR = isEn
+    ? {
+        charsetAtLeastOne: 'Select at least 1 character type',
+        charsetSelected: (n) => `Selected ${n} character types`,
+
+        formErrorEmptyTypes: (keys) =>
+          `These character types are empty: ${keys.join(' / ')}. Please deselect some options or update exclude/symbol settings.`,
+        formErrorLength: (length, needAtLeast) =>
+          `Length must be >= the number of selected character types (current: ${length}, need at least ${needAtLeast}).`,
+
+        entropyEstimate: (poolSize, length, bits) =>
+          `Entropy estimate: ${poolSize} pool × ${length} = ${bits.toFixed(1)} bits`,
+
+        resultsMeta: (count, length) => `Generated ${count} passwords (length ${length})`,
+        candidateLabel: (idx) => `Candidate #${idx}`,
+
+        hideBtn: 'Hide',
+        showBtn: 'Show',
+        copyBtn: 'Copy',
+        copyCandidateOk: (idx) => `Copied #${idx}`,
+        copyFailManual: 'Copy failed. Please copy manually',
+
+        historyEmpty: 'No history yet. Enable history and generate again.',
+        historyMeta: (when, count) => `Generated at ${when} (${count} items)`,
+        historyCopyThis: 'Copy this batch',
+        historyCopyOk: 'Copied this batch',
+        historyCopyFail: 'Copy failed',
+
+        historyCleared: 'History cleared',
+        historyClearFail: 'Failed to clear history',
+
+        invalidConfigToast: 'Current configuration cannot generate: check length/character types/exclude options',
+
+        showErrorAtLeastOne: 'At least 1 character type must be selected',
+        showErrorLength: (length, needAtLeast) =>
+          `Length must be >= the number of selected character types (current: ${length}, need at least ${needAtLeast}).`,
+        showErrorEmptyType: (key) => `Character type "${key}" is empty. Please adjust exclude/avoid settings.`,
+
+        generateSuccess: 'Generated successfully',
+        copyAllOk: 'Copied all',
+        copyAllFail: 'Copy failed. Please copy manually',
+
+        downloadToast: 'Downloaded .txt',
+
+        subscribeInvalidEmail: 'Please enter a valid email address',
+        subscribeOpened: 'Opened your email draft to subscribe. Please confirm there.',
+        subscribeOpenFail: 'Could not open the email draft. Please try again',
+
+        sendNoPasswords: 'Generate passwords first',
+        sendInvalidEmail: 'Please enter a valid email address',
+        sendOpened: 'Opened your email draft with the generated passwords',
+        sendTooLongCopied: 'Email draft is too long. Passwords were copied instead.',
+      }
+    : {
+        charsetAtLeastOne: '至少选择 1 类',
+        charsetSelected: (n) => `已选 ${n} 类字符`,
+
+        formErrorEmptyTypes: (keys) =>
+          `这些字符类型已为空：${keys.join(' / ')}。请取消部分选项或修改排除/符号集合。`,
+        formErrorLength: (length, needAtLeast) =>
+          `长度需 >= 选中字符类型数量（当前 ${length}，需要至少 ${needAtLeast}）。`,
+
+        entropyEstimate: (poolSize, length, bits) => `熵估算：${poolSize}池 × ${length} = ${bits.toFixed(1)} bits`,
+
+        resultsMeta: (count, length) => `已生成 ${count} 个（长度 ${length}）`,
+        candidateLabel: (idx) => `候选 #${idx}`,
+
+        hideBtn: '隐藏',
+        showBtn: '显示',
+        copyBtn: '复制',
+        copyCandidateOk: (idx) => `已复制 #${idx}`,
+        copyFailManual: '复制失败，请手动复制',
+
+        historyEmpty: '暂无历史记录。开启保存后再生成。',
+        historyMeta: (when, count) => `生成于 ${when}（${count} 个）`,
+        historyCopyThis: '复制本次',
+        historyCopyOk: '已复制本次历史密码',
+        historyCopyFail: '复制失败',
+
+        historyCleared: '历史已清空',
+        historyClearFail: '清空历史失败',
+
+        invalidConfigToast: '当前配置不可生成：检查长度/字符类型/排除项',
+
+        showErrorAtLeastOne: '至少选择 1 类字符',
+        showErrorLength: (length, needAtLeast) =>
+          `长度需 >= 选中字符类型数量（当前 ${length}，需要至少 ${needAtLeast}）。`,
+        showErrorEmptyType: (key) => `字符类型 ${key} 为空，请调整排除/避混设置。`,
+
+        generateSuccess: '生成成功',
+        copyAllOk: '已复制全部',
+        copyAllFail: '复制失败，请手动复制',
+
+        downloadToast: '已下载 txt',
+
+        subscribeInvalidEmail: '请输入有效的邮箱地址',
+        subscribeOpened: '已打开订阅邮件草稿，请在你的邮箱里确认',
+        subscribeOpenFail: '无法打开邮件草稿，请重试',
+
+        sendNoPasswords: '请先生成密码',
+        sendInvalidEmail: '请输入有效的邮箱地址',
+        sendOpened: '已打开带有生成密码的邮件草稿',
+        sendTooLongCopied: '邮件草稿过长，已先复制密码到剪贴板',
+      };
 
   // 生成时强制覆盖每个“选中的字符类型至少 1 个”。
   // 如果用户长度 < 类型数，则禁用生成（因为否则覆盖无法保证）。
@@ -162,7 +293,7 @@
     el.countVal.textContent = String(count);
 
     if (selectedKeys.length === 0) {
-      el.charsetHint.textContent = '至少选择 1 类';
+      el.charsetHint.textContent = STR.charsetAtLeastOne;
       el.charsetHint.style.color = '#ffb4b4';
       el.formError.hidden = true;
       el.generateBtn.disabled = true;
@@ -171,7 +302,7 @@
       return;
     }
 
-    el.charsetHint.textContent = `已选 ${selectedKeys.length} 类字符`;
+    el.charsetHint.textContent = STR.charsetSelected(selectedKeys.length);
     el.charsetHint.style.color = '';
 
     const avoidSet = buildAvoidSet(el.avoidSimilar.checked, el.avoidEasySymbols.checked);
@@ -187,13 +318,13 @@
     const emptyKeys = selectedKeys.filter((k) => filtered[k].length === 0);
     if (emptyKeys.length > 0) {
       el.formError.hidden = false;
-      el.formError.textContent = `这些字符类型已为空：${emptyKeys.join(' / ')}。请取消部分选项或修改排除/符号集合。`;
+      el.formError.textContent = STR.formErrorEmptyTypes(emptyKeys);
       el.generateBtn.disabled = true;
       el.copyAllBtn.disabled = true;
       el.downloadBtn.disabled = true;
     } else if (length < selectedKeys.length) {
       el.formError.hidden = false;
-      el.formError.textContent = `长度需 >= 选中字符类型数量（当前 ${length}，需要至少 ${selectedKeys.length}）。`;
+      el.formError.textContent = STR.formErrorLength(length, selectedKeys.length);
       el.generateBtn.disabled = true;
       el.copyAllBtn.disabled = true;
       el.downloadBtn.disabled = true;
@@ -206,7 +337,7 @@
     // 熵估算：使用过滤后的字符池大小（但不保证覆盖细节的精确熵）
     const poolSize = selectedKeys.reduce((sum, k) => sum + filtered[k].length, 0);
     const bits = estimateEntropyBits(length, poolSize);
-    el.entropyEl.textContent = `熵估算：${poolSize}池 × ${length} = ${bits.toFixed(1)} bits`;
+    el.entropyEl.textContent = STR.entropyEstimate(poolSize, length, bits);
   }
 
   function buildGeneratorState() {
@@ -261,6 +392,26 @@
     return pw.slice(0, 2) + '*'.repeat(n - 4) + pw.slice(n - 2);
   }
 
+  function formatPasswordsForEmail(passwords) {
+    // 每行一个密码，兼容邮件正文纯文本
+    return (passwords || [])
+      .map((pw, idx) => `${idx + 1}. ${pw}`)
+      .join('\n');
+  }
+
+  function buildPasswordEmailBody(passwords) {
+    const ts = new Date().toLocaleString();
+    const header = isEn
+      ? `PassForge password batch\nGenerated: ${ts}\n\nPasswords:\n`
+      : `PassForge 密码批次\n生成时间：${ts}\n\n密码如下：\n`;
+    return header + formatPasswordsForEmail(passwords);
+  }
+
+  function setSubscribeStatus(msg) {
+    if (!el.subscribeStatus) return;
+    el.subscribeStatus.textContent = msg || '';
+  }
+
   async function tryCopyText(text) {
     try {
       await navigator.clipboard.writeText(text);
@@ -313,11 +464,15 @@
   function renderResults(passwords) {
     currentPasswords = passwords.slice();
     const length = currentPasswords[0] ? currentPasswords[0].length : 0;
-    el.resultsMeta.textContent = `已生成 ${currentPasswords.length} 个（长度 ${length}）`;
+    el.resultsMeta.textContent = STR.resultsMeta(currentPasswords.length, length);
 
     el.resultsList.innerHTML = '';
     el.copyAllBtn.disabled = currentPasswords.length === 0;
     el.downloadBtn.disabled = currentPasswords.length === 0;
+    if (el.sendEmailBtn && el.sendEmailInput) {
+      const to = (el.sendEmailInput.value || '').trim();
+      el.sendEmailBtn.disabled = !(currentPasswords.length > 0 && isValidEmail(to));
+    }
 
     for (let i = 0; i < currentPasswords.length; i++) {
       const pw = currentPasswords[i];
@@ -330,7 +485,7 @@
 
       const label = document.createElement('div');
       label.className = 'result-label';
-      label.textContent = `候选 #${i + 1}`;
+      label.textContent = STR.candidateLabel(i + 1);
 
       const pass = document.createElement('div');
       pass.className = 'result-pass';
@@ -346,7 +501,7 @@
       const toggleBtn = document.createElement('button');
       toggleBtn.className = 'ghost-btn toggle-btn';
       toggleBtn.type = 'button';
-      toggleBtn.textContent = currentShowMode ? '隐藏' : '显示';
+      toggleBtn.textContent = currentShowMode ? STR.hideBtn : STR.showBtn;
       toggleBtn.addEventListener('click', () => {
         currentShowMode = !currentShowMode;
         // 全部切换
@@ -357,17 +512,17 @@
         });
         const toggleBtns = el.resultsList.querySelectorAll('.toggle-btn');
         toggleBtns.forEach((btn) => {
-          btn.textContent = currentShowMode ? '隐藏' : '显示';
+          btn.textContent = currentShowMode ? STR.hideBtn : STR.showBtn;
         });
       });
 
       const copyBtn = document.createElement('button');
       copyBtn.className = 'ghost-btn';
       copyBtn.type = 'button';
-      copyBtn.textContent = '复制';
+      copyBtn.textContent = STR.copyBtn;
       copyBtn.addEventListener('click', async () => {
         const ok = await tryCopyText(pw);
-        setToast(ok ? `已复制 #${i + 1}` : '复制失败，请手动复制', ok ? null : 'danger');
+        setToast(ok ? STR.copyCandidateOk(i + 1) : STR.copyFailManual, ok ? null : 'danger');
       });
 
       actions.appendChild(copyBtn);
@@ -411,7 +566,7 @@
     if (items.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'hint';
-      empty.textContent = '暂无历史记录。开启保存后再生成。';
+      empty.textContent = STR.historyEmpty;
       el.historyList.appendChild(empty);
       return;
     }
@@ -434,7 +589,7 @@
       const meta = document.createElement('div');
       meta.className = 'meta';
       const t = new Date(it.createdAt || Date.now());
-      meta.textContent = `生成于 ${t.toLocaleString()}（${it.count || 0} 个）`;
+      meta.textContent = STR.historyMeta(t.toLocaleString(), it.count || 0);
 
       left.appendChild(top);
       left.appendChild(meta);
@@ -445,11 +600,11 @@
       const copyBtn = document.createElement('button');
       copyBtn.className = 'ghost-btn';
       copyBtn.type = 'button';
-      copyBtn.textContent = '复制本次';
+      copyBtn.textContent = STR.historyCopyThis;
       copyBtn.addEventListener('click', async () => {
         const text = (it.passwords || []).join('\n');
         const ok = await tryCopyText(text);
-        setToast(ok ? '已复制本次历史密码' : '复制失败', ok ? null : 'danger');
+        setToast(ok ? STR.historyCopyOk : STR.historyCopyFail, ok ? null : 'danger');
       });
 
       right.appendChild(copyBtn);
@@ -484,9 +639,9 @@
     try {
       localStorage.removeItem(HISTORY_KEY);
       updateHistoryUI();
-      setToast('历史已清空');
+      setToast(STR.historyCleared);
     } catch {
-      setToast('清空历史失败', 'danger');
+      setToast(STR.historyClearFail, 'danger');
     }
   }
 
@@ -495,10 +650,62 @@
     el.formError.textContent = msg;
   }
 
+  function onSubscribe(e) {
+    if (e) e.preventDefault();
+    const email = el.subscribeEmail ? (el.subscribeEmail.value || '').trim() : '';
+    if (!isValidEmail(email)) {
+      setSubscribeStatus(STR.subscribeInvalidEmail);
+      setToast(STR.subscribeInvalidEmail, 'danger');
+      return;
+    }
+
+    const ts = new Date().toLocaleString();
+    const subject = isEn ? 'PassForge newsletter subscription' : 'PassForge 订阅请求';
+    const body = isEn
+      ? `Hi PassForge team,\n\nPlease subscribe this email:\n${email}\n\nRequested: ${ts}\n\nThanks!`
+      : `你好 PassForge 团队：\n\n请订阅这个邮箱：\n${email}\n\n请求时间：${ts}\n\n谢谢！`;
+
+    setSubscribeStatus('');
+
+    const ok = openMailDraft(SUBSCRIBE_MAILTO_TO, subject, body);
+    if (ok) {
+      setSubscribeStatus(STR.subscribeOpened);
+      setToast(STR.subscribeOpened);
+    } else {
+      setSubscribeStatus(STR.subscribeOpenFail);
+      setToast(STR.subscribeOpenFail, 'danger');
+    }
+  }
+
+  async function onSendEmail() {
+    const to = el.sendEmailInput ? (el.sendEmailInput.value || '').trim() : '';
+    if (currentPasswords.length === 0) {
+      setToast(STR.sendNoPasswords, 'danger');
+      return;
+    }
+    if (!isValidEmail(to)) {
+      setToast(STR.sendInvalidEmail, 'danger');
+      return;
+    }
+
+    const subject = isEn ? 'Your PassForge passwords' : '你的 PassForge 密码';
+    const body = buildPasswordEmailBody(currentPasswords);
+
+    // mailto URL 太长时回退到“复制全部”
+    const ok = openMailDraft(to, subject, body);
+    if (ok) {
+      setToast(STR.sendOpened);
+      return;
+    }
+
+    const copied = await tryCopyText(currentPasswords.join('\n'));
+    setToast(copied ? STR.sendTooLongCopied : STR.copyAllFail, copied ? null : 'danger');
+  }
+
   function onGenerate() {
     validateFormAndUpdateUI();
     if (el.generateBtn.disabled) {
-      setToast('当前配置不可生成：检查长度/字符类型/排除项', 'danger');
+      setToast(STR.invalidConfigToast, 'danger');
       return;
     }
 
@@ -506,16 +713,16 @@
     // 再做一次硬校验，避免 UI 频繁变动造成状态不一致
     const { length, selectedKeys, filteredByKey, count } = state;
     if (selectedKeys.length === 0) {
-      showError('至少选择 1 类字符');
+      showError(STR.showErrorAtLeastOne);
       return;
     }
     if (length < selectedKeys.length) {
-      showError(`长度需 >= 选中字符类型数量（当前 ${length}，需要至少 ${selectedKeys.length}）。`);
+      showError(STR.showErrorLength(length, selectedKeys.length));
       return;
     }
     for (const key of selectedKeys) {
       if (!filteredByKey[key] || filteredByKey[key].length === 0) {
-        showError(`字符类型 ${key} 为空，请调整排除/避混设置。`);
+        showError(STR.showErrorEmptyType(key));
         return;
       }
     }
@@ -528,14 +735,14 @@
     renderResults(passwords);
     pushHistoryIfEnabled(passwords, state);
     updateHistoryUI();
-    setToast('生成成功');
+    setToast(STR.generateSuccess);
   }
 
   function onCopyAll() {
     const text = currentPasswords.join('\n');
     if (!text) return;
     tryCopyText(text).then((ok) => {
-      setToast(ok ? '已复制全部' : '复制失败，请手动复制', ok ? null : 'danger');
+      setToast(ok ? STR.copyAllOk : STR.copyAllFail, ok ? null : 'danger');
     });
   }
 
@@ -545,7 +752,7 @@
     const ts = new Date();
     const filename = `passforge-${ts.getFullYear()}-${String(ts.getMonth() + 1).padStart(2, '0')}-${String(ts.getDate()).padStart(2, '0')}.txt`;
     downloadText(filename, text);
-    setToast('已下载 txt');
+    setToast(STR.downloadToast);
   }
 
   function bindEvents() {
@@ -598,6 +805,25 @@
     el.downloadBtn.addEventListener('click', onDownload);
     el.clearHistoryBtn.addEventListener('click', clearHistory);
 
+    // Newsletter subscription (static-site friendly: opens user's email draft)
+    if (el.newsletterForm) {
+      el.newsletterForm.addEventListener('submit', onSubscribe);
+    }
+
+    // Send current generated passwords to user's email (mailto draft)
+    if (el.sendEmailBtn && el.sendEmailInput) {
+      const syncSendBtn = () => {
+        const hasPasswords = currentPasswords.length > 0;
+        const to = (el.sendEmailInput.value || '').trim();
+        const valid = isValidEmail(to);
+        el.sendEmailBtn.disabled = !(hasPasswords && valid);
+      };
+
+      el.sendEmailInput.addEventListener('input', syncSendBtn);
+      el.sendEmailBtn.addEventListener('click', onSendEmail);
+      syncSendBtn();
+    }
+
     // 打开时默认同步 UI
     el.symbolsInput.value = DEFAULT_SYMBOLS;
 
@@ -617,6 +843,9 @@
     el.countInput.value = '10';
     el.countVal.textContent = '10';
     el.lengthVal.textContent = '16';
+
+    const yearEl = $('#year');
+    if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
     bindEvents();
     validateFormAndUpdateUI();

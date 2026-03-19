@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PassForge - Password Generator</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">PF</div>
+          <div>
+            <div class="title">PassForge</div>
+            <div class="subtitle">Generate passwords locally in your browser (no upload, no default persistence)</div>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="pill" title="Generation happens locally in your browser">No Network</div>
+        </div>
+      </header>
+
+      <main class="grid">
+        <section class="card" aria-labelledby="generator-title">
+          <div class="card-head">
+            <h2 id="generator-title">Generator</h2>
+            <div class="muted" id="entropy-el">Entropy estimate: -</div>
+          </div>
+
+          <div class="form">
+            <div class="field">
+              <label for="lengthRange"
+                >Password length: <span id="lengthVal" class="mono">16</span></label
+              >
+              <input id="lengthRange" type="range" min="8" max="64" step="1" value="16" />
+              <input id="lengthInput" class="input mono" type="number" min="8" max="64" step="1" value="16" />
+              <div class="hint" id="lengthHint">
+                Length must be >= the number of selected character types to guarantee at least one of each.
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <div class="label-title">Character sets</div>
+                <div class="muted" id="charsetHint">Select at least 1 set</div>
+              </div>
+
+              <div class="checks">
+                <label class="check">
+                  <input id="useUpper" type="checkbox" checked />
+                  <span>Uppercase A-Z</span>
+                </label>
+                <label class="check">
+                  <input id="useLower" type="checkbox" checked />
+                  <span>Lowercase a-z</span>
+                </label>
+                <label class="check">
+                  <input id="useDigits" type="checkbox" checked />
+                  <span>Digits 0-9</span>
+                </label>
+                <label class="check">
+                  <input id="useSymbols" type="checkbox" checked />
+                  <span>Symbols</span>
+                </label>
+              </div>
+
+              <div class="subfield" id="symbolsSub">
+                <div class="label-title">Allowed symbol set</div>
+                <input
+                  id="symbolsInput"
+                  class="input mono"
+                  type="text"
+                  value="!@#$%^&*()-_=+[]{};:,.?/"
+                />
+                <div class="hint">Edit if you want. Avoid too small a symbol set.</div>
+              </div>
+            </div>
+
+            <details class="field details" id="advancedDetails">
+              <summary>Exclude/Avoid (Advanced)</summary>
+              <div class="advanced">
+                <label class="row-check">
+                  <input id="avoidSimilar" type="checkbox" checked />
+                  <span>Avoid similar characters (e.g. O/0, l/1, I/| etc.)</span>
+                </label>
+
+                <label class="row-check">
+                  <input id="avoidEasySymbols" type="checkbox" />
+                  <span>Avoid confusing symbols (e.g. / { } [ ] - _)</span>
+                </label>
+
+                <div class="field">
+                  <div class="label-title">Custom excluded characters</div>
+                  <input
+                    id="excludeInput"
+                    class="input mono"
+                    type="text"
+                    placeholder="e.g. O0l1I|"
+                  />
+                  <div class="hint">Blank means exclude nothing. Characters are removed one-by-one.</div>
+                </div>
+              </div>
+            </details>
+
+            <div class="field">
+              <div class="label-row">
+                <div class="label-title">Quantity</div>
+                <div class="muted">1 - 20</div>
+              </div>
+
+              <input id="countRange" type="range" min="1" max="20" step="1" value="10" />
+              <div class="count-row">
+                <span class="mono" id="countVal">10</span>
+                <input id="countInput" class="input mono" type="number" min="1" max="20" step="1" value="10" />
+              </div>
+            </div>
+
+            <div class="actions">
+              <button id="generateBtn" class="btn primary" type="button">Generate</button>
+              <button id="copyAllBtn" class="btn" type="button" disabled>Copy all</button>
+              <button id="downloadBtn" class="btn" type="button" disabled>Download .txt</button>
+            </div>
+
+            <div class="error" id="formError" role="alert" aria-live="polite" hidden></div>
+          </div>
+
+          <div class="privacy">
+            <div class="privacy-title">Privacy</div>
+            <div class="privacy-text">
+              By default, there are no network requests and passwords are not uploaded to any server.
+              Enable history only if you explicitly want local storage.
+            </div>
+          </div>
+
+          <div class="history">
+            <label class="row-check">
+              <input id="historyEnabled" type="checkbox" />
+              <span>Save to local history (localStorage)</span>
+            </label>
+            <button id="clearHistoryBtn" class="btn small danger" type="button" disabled>Clear history</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="results-title">
+          <div class="card-head">
+            <h2 id="results-title">Results</h2>
+            <div class="muted" id="resultsMeta">None</div>
+          </div>
+
+          <div class="results" id="resultsList" aria-live="polite"></div>
+
+          <div class="send-email" id="sendEmailBlock" aria-label="Send to email">
+            <div class="send-email-title">Email it in one click</div>
+            <div class="send-row">
+              <input
+                id="sendEmailInput"
+                class="input mono"
+                type="email"
+                placeholder="Your email (opens your email draft)"
+                autocomplete="email"
+              />
+              <button id="sendEmailBtn" class="btn small primary" type="button" disabled>Send</button>
+            </div>
+            <div class="hint" id="sendEmailHint">No server sending here; it opens `mailto:` so you can confirm.</div>
+          </div>
+
+          <div class="history-block" id="historyBlock" hidden>
+            <div class="history-head">
+              <div class="label-title">Recent generations</div>
+              <div class="muted">Stored only in your browser</div>
+            </div>
+            <div class="history-list" id="historyList"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer" aria-label="Footer">
+        <div class="footer-left">
+          © <span id="year"></span> PassForge
+        </div>
+        <div class="footer-links">
+          <a href="#" aria-label="Privacy">Privacy</a>
+          <a href="#" aria-label="Security">Security</a>
+          <a href="#" aria-label="About">About</a>
+        </div>
+        <div class="footer-details">
+          <details>
+            <summary>Security & privacy</summary>
+            <div class="detail-body">
+              Passwords are generated locally in your browser using secure randomness. No passwords are sent anywhere.
+              <div style="margin-top:8px" class="footer-note-mono">Tip: enable history only if you explicitly want local storage.</div>
+            </div>
+          </details>
+        </div>
+
+        <form id="newsletterForm" class="newsletter" aria-label="Newsletter subscribe">
+          <div class="newsletter-title">Subscribe for updates</div>
+          <div class="newsletter-row">
+            <input
+              id="subscribeEmail"
+              class="input mono"
+              type="email"
+              placeholder="Your email"
+              autocomplete="email"
+              required
+            />
+            <button id="subscribeBtn" class="btn small primary" type="submit">Subscribe</button>
+          </div>
+          <div id="subscribeStatus" class="newsletter-status" role="status" aria-live="polite"></div>
+        </form>
+      </footer>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
+

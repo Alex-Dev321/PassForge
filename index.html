@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PassForge - 密码生成器</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">PF</div>
+          <div>
+            <div class="title">PassForge</div>
+            <div class="subtitle">前端本地生成密码（不上传，不落盘）</div>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="pill" title="生成过程在浏览器本地完成">No Network</div>
+        </div>
+      </header>
+
+      <main class="grid">
+        <section class="card" aria-labelledby="generator-title">
+          <div class="card-head">
+            <h2 id="generator-title">生成器</h2>
+            <div class="muted" id="entropy-el">熵估算：-</div>
+          </div>
+
+          <div class="form">
+            <div class="field">
+              <label for="lengthRange">密码长度：<span id="lengthVal" class="mono">16</span></label>
+              <input id="lengthRange" type="range" min="8" max="64" step="1" value="16" />
+              <input id="lengthInput" class="input mono" type="number" min="8" max="64" step="1" value="16" />
+              <div class="hint" id="lengthHint">长度必须 >= 选中字符类型数量（否则无法保证每类至少1个字符）。</div>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <div class="label-title">字符集</div>
+                <div class="muted" id="charsetHint">至少选择 1 类</div>
+              </div>
+
+              <div class="checks">
+                <label class="check">
+                  <input id="useUpper" type="checkbox" checked />
+                  <span>大写 A-Z</span>
+                </label>
+                <label class="check">
+                  <input id="useLower" type="checkbox" checked />
+                  <span>小写 a-z</span>
+                </label>
+                <label class="check">
+                  <input id="useDigits" type="checkbox" checked />
+                  <span>数字 0-9</span>
+                </label>
+                <label class="check">
+                  <input id="useSymbols" type="checkbox" checked />
+                  <span>符号</span>
+                </label>
+              </div>
+
+              <div class="subfield" id="symbolsSub">
+                <div class="label-title">允许符号集合</div>
+                <input
+                  id="symbolsInput"
+                  class="input mono"
+                  type="text"
+                  value="!@#$%^&*()-_=+[]{};:,.?/"
+                />
+                <div class="hint">可按需修改。建议不要太少字符。</div>
+              </div>
+            </div>
+
+            <details class="field details" id="advancedDetails">
+              <summary>排除/避免（高级）</summary>
+              <div class="advanced">
+                <label class="row-check">
+                  <input id="avoidSimilar" type="checkbox" checked />
+                  <span>避免相似字符（如 O/0、l/1、I/| 等）</span>
+                </label>
+
+                <label class="row-check">
+                  <input id="avoidEasySymbols" type="checkbox" />
+                  <span>避免易混符号（如 / { } [ ] - _ 这类）</span>
+                </label>
+
+                <div class="field">
+                  <div class="label-title">自定义排除字符（任意字符串）</div>
+                  <input
+                    id="excludeInput"
+                    class="input mono"
+                    type="text"
+                    placeholder="例如: O0l1I|"
+                  />
+                  <div class="hint">空白则不排除。将逐字符移除。</div>
+                </div>
+              </div>
+            </details>
+
+            <div class="field">
+              <div class="label-row">
+                <div class="label-title">生成数量</div>
+                <div class="muted">1 - 20</div>
+              </div>
+
+              <input id="countRange" type="range" min="1" max="20" step="1" value="10" />
+              <div class="count-row">
+                <span class="mono" id="countVal">10</span>
+                <input id="countInput" class="input mono" type="number" min="1" max="20" step="1" value="10" />
+              </div>
+            </div>
+
+            <div class="actions">
+              <button id="generateBtn" class="btn primary" type="button">生成</button>
+              <button id="copyAllBtn" class="btn" type="button" disabled>复制全部</button>
+              <button id="downloadBtn" class="btn" type="button" disabled>下载 .txt</button>
+            </div>
+
+            <div class="error" id="formError" role="alert" aria-live="polite" hidden></div>
+          </div>
+
+          <div class="privacy">
+            <div class="privacy-title">隐私说明</div>
+            <div class="privacy-text">
+              默认不产生网络请求，也不把密码写到服务器。
+              如需保存历史，下面需要你显式开启。
+            </div>
+          </div>
+
+          <div class="history">
+            <label class="row-check">
+              <input id="historyEnabled" type="checkbox" />
+              <span>保存到本地历史（localStorage）</span>
+            </label>
+            <button id="clearHistoryBtn" class="btn small danger" type="button" disabled>清空历史</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="results-title">
+          <div class="card-head">
+            <h2 id="results-title">结果</h2>
+            <div class="muted" id="resultsMeta">暂无</div>
+          </div>
+
+          <div class="results" id="resultsList" aria-live="polite"></div>
+
+          <div class="history-block" id="historyBlock" hidden>
+            <div class="history-head">
+              <div class="label-title">最近生成</div>
+              <div class="muted">仅本地浏览器</div>
+            </div>
+            <div class="history-list" id="historyList"></div>
+          </div>
+        </section>
+      </main>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
+
